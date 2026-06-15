@@ -1,22 +1,34 @@
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.webdriver.firefox.options import Options
+
 import pandas as pd
+
 from sklearn.linear_model import LinearRegression
+
 from time import sleep
 from random import shuffle, choice
 
 
-def generate_team() -> dict:
-    # We're only attempting to gather data, not optimize. So, the only constraint is
-    # positions; we don't need to try and maximize stats. Thus, we can pick positions
-    # in a random order and select random players for each; no need to switch or reroll
+def generate_team() -> dict[str, str | float | int]:
+    """
+    Generates a single team in the 82-0 game using a random order of positions and a
+    random player for each position to ideally achieve a wide distribution of wins.
+    Switching positions and rerolling not considered, as it shouldn't matter.
+
+    :return: A dictionary containing the player selected and their stats for each
+    position along with the team's total score and wins
+    :rtype: dict[str,str|float|int]
+    """
+
+    # Shuffle the positions to get a random order to pick players in
     shuffle(position_order)
+    result = {}
     for position in position_order:
         # Click the button to spin the wheel and wait for it to finish
-        spin_button = driver.find_element(
+        driver.find_element(
             By.XPATH, "/html/body/div[2]/main/div[3]/div/div/div[1]/div/div[2]/button"
-        )
-        spin_button.click()
+        ).click()
         sleep(4)
 
         # Extract each player's div with their name, position(s), and stats
@@ -27,7 +39,9 @@ def generate_team() -> dict:
         # since they're stored in different tags, stats and name/position have to be
         # extracted separately, then combined into one tuple, casting stats to floats
         info = [player.find_elements(By.TAG_NAME, "p")[:2] for player in player_divs]
-        stats = [player.find_elements(By.TAG_NAME, "span")[::2] for player in player_divs]
+        stats = [
+            player.find_elements(By.TAG_NAME, "span")[::2] for player in player_divs
+        ]
         players = [
             (
                 details[0].get_attribute("innerHTML"),
@@ -49,13 +63,31 @@ def generate_team() -> dict:
             == selection[0]
         ).click()
         driver.find_element(By.XPATH, f"//span[text()='{position}']/..").click()
-    # placeholder return
-    sleep(1000)
-    return dict()
+
+        # store the player and their stats in the dict to be returned
+        result[f"{position}"] = selection[0]
+        result[f"{position}_PTS"] = selection[2]
+        result[f"{position}_REB"] = selection[3]
+        result[f"{position}_AST"] = selection[4]
+        result[f"{position}_STL"] = selection[5]
+        result[f"{position}_BLK"] = selection[6]
+
+    # store the team's score and wins in the dict as well at the end then return it
+    score = driver.find_element(
+        By.XPATH, "/html/body/div[2]/main/div/div/div/div/div/div[1]/div[2]/span[3]"
+    )
+    result["Score"] = float(str(score.get_attribute("innerHTML")).split(" ")[1])
+    wins = driver.find_element(
+        By.XPATH, "/html/body/div[2]/main/div/div/div/div/div/div[1]/p[2]"
+    )
+    result["Wins"] = int(str(wins.get_attribute("innerHTML")).split("<")[0])
+    return result
 
 
 # get the data by setting up a Selenium webdriver for automatic trials
-driver = webdriver.Firefox()
+options = Options()
+options.add_argument("--headless")
+driver = webdriver.Firefox(options=options)
 # adblock for my sanity
 driver.install_addon("ublock_origin-1.68.0.xpi")
 driver.get("https://www.82-0.com")
@@ -69,8 +101,16 @@ driver.find_element(By.XPATH, "/html/body/div[2]/div/button[2]").click()
 driver.find_element(
     By.XPATH, "/html/body/div[2]/main/div/div/div/div/div/div[2]/div[1]/button"
 ).click()
-position_order = ["PG", "SG", "SF", "PF", "C"]
-generate_team()
-driver.quit()
 
-#score XPath: /html/body/div[2]/main/div/div/div/div/div/div[1]/div[2]/span[3]
+# set up the position list and the list of teams to be added to
+position_order = ["PG", "SG", "SF", "PF", "C"]
+teams = []
+for i in range(1000):
+    # generate a team, add it to the list, and click the button to play again
+    teams.append(generate_team())
+    driver.find_element(
+        By.XPATH, "/html/body/div[2]/main/div/div/div/div/div/div[2]/button[2]"
+    ).click()
+
+driver.quit()
+pd.DataFrame(teams).to_csv("teams.csv", index=False)
