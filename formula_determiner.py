@@ -48,7 +48,7 @@ def generate_team() -> dict[str, str | float | int]:
                 str(details[1].get_attribute("innerHTML")),
             )
             + tuple(float(str(stat.get_attribute("innerHTML"))) for stat in statline)
-            for details, statline in zip(info, stats)
+            for details, statline in zip(info, stats) if " · No slot" not in str(statline[0].get_attribute("innerHTML"))
         ]
 
         # filter to players that can play the current position and choose one at random
@@ -62,7 +62,7 @@ def generate_team() -> dict[str, str | float | int]:
             if player.find_elements(By.TAG_NAME, "p")[0].get_attribute("innerHTML")
             == selection[0]
         ).click()
-        driver.find_element(By.XPATH, f"//span[text()='{position}']/..").click()
+        driver.find_element(By.XPATH, f"/html/body/div[2]/main/div[3]/div/div/div[2]/div[1]/div/div/div[{position_buttons[position]}]/button").click()
 
         # store the player and their stats in the dict to be returned
         result[f"{position}"] = selection[0]
@@ -81,6 +81,7 @@ def generate_team() -> dict[str, str | float | int]:
         By.XPATH, "/html/body/div[2]/main/div/div/div/div/div/div[1]/p[2]"
     )
     result["Wins"] = int(str(wins.get_attribute("innerHTML")).split("<")[0])
+    print(f"PG: {result["PG"]} SG: {result["SG"]} SF: {result["SF"]} PF: {result["PF"]} C: {result["C"]} Wins: {result["Wins"]}")
     return result
 
 
@@ -105,7 +106,13 @@ driver.find_element(
 # set up the position list and the list of teams to be added to
 position_order = ["PG", "SG", "SF", "PF", "C"]
 teams = []
+
+#this dict is needed to prevent a bug occurring when a previously selected player
+#has the same initials as a position i.e. Paul George and point guard
+position_buttons={"PG":2,"SG":3,"SF":4,"PF":5,"C":6}
+
 for i in range(1000):
+    print(f"Team {i+1}: ",end="")
     # generate a team, add it to the list, and click the button to play again
     teams.append(generate_team())
     driver.find_element(
