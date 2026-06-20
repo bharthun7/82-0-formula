@@ -25,11 +25,20 @@ print(f"Wins Model R\u00b2: {wins_model.score(test[["Score"]],test["Wins"]):.3f}
 print()
 
 # now, fit a model to predict score from total stats
-train, test = train_test_split(teams)
 score_model = LinearRegression()
 score_model.fit(train[total_stats], train["Score"])
-# display the model equation, its r squared, and a residual plot
+# display the model equation and its r squared
 print(
     f"Score = {" + ".join([f"{coefficient:.3f} * {stat}" for coefficient, stat in zip(score_model.coef_,total_stats)])} + {score_model.intercept_:.3f}"
 )
 print(f"Score Model R\u00b2: {score_model.score(test[total_stats],test["Score"]):.3f}")
+print()
+
+# lastly, fit a model predicting wins from stats and verify equality with the prior two
+combined_model=LinearRegression()
+combined_model.fit(train[total_stats],train["Wins"])
+# display the model equation and its r squared
+print(
+    f"Wins = {" + ".join([f"{coefficient:.3f} * {stat}" for coefficient, stat in zip(combined_model.coef_,total_stats)])} + {combined_model.intercept_:.3f}"
+)
+print(f"Combined Model R\u00b2: {combined_model.score(test[total_stats],test["Wins"]):.3f}")
