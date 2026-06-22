@@ -2,7 +2,7 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 
-teams = pd.concat([pd.read_csv("poisson_teams.csv"),pd.read_csv("teams.csv")])
+teams = pd.concat([pd.read_csv("first_select_teams.csv"),pd.read_csv("poisson_teams.csv"),pd.read_csv("teams.csv")])
 # get the team stats by summing each player's stats
 total_stats = ["PTS", "REB", "AST", "STL", "BLK"]
 for stat in total_stats:

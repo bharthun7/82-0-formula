@@ -3,10 +3,11 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.options import Options
 
 import pandas as pd
-import numpy as np
+
+# import numpy as np
 
 from time import sleep
-from random import shuffle
+from random import shuffle, choice
 
 
 def generate_team() -> dict[str, str | float | int]:
@@ -23,7 +24,7 @@ def generate_team() -> dict[str, str | float | int]:
     # Shuffle the positions to get a random order to pick players in
     shuffle(position_order)
     result = {}
-    for position in position_order:
+    for _ in position_order:
         # Click the button to spin the wheel and wait for it to finish
         driver.find_element(
             By.XPATH, "/html/body/div[2]/main/div[3]/div/div/div[1]/div/div[2]/button"
@@ -51,12 +52,13 @@ def generate_team() -> dict[str, str | float | int]:
             if " · No slot" not in str(statline[0].get_attribute("innerHTML"))
         ]
 
-        # filter to players that can play the current position and choose one using a
-        # Poisson distribution to ideally top-skew it, as players are sorted by points
-        eligible_players = [player for player in players if position in player[1]]
-        selection = eligible_players[
-            min(gen.poisson(lam=1.5), len(eligible_players) - 1)
-        ]
+        # Since the site now filters unpickable players for you, choose the top player
+        # regardless of position and find the button to place by effects
+        # eligible_players = [player for player in players if position in player[1]]
+        # selection = eligible_players[
+        #    min(gen.poisson(lam=1.5), len(eligible_players) - 1)
+        # ]
+        selection = players[0]
 
         # click that player's div to select them then click the position slot to place them
         next(
@@ -65,10 +67,13 @@ def generate_team() -> dict[str, str | float | int]:
             if player.find_elements(By.TAG_NAME, "p")[0].get_attribute("innerHTML")
             == selection[0]
         ).click()
-        driver.find_element(
-            By.XPATH,
-            f"/html/body/div[2]/main/div[3]/div/div/div[2]/div[1]/div/div/div[{position_buttons[position]}]/button",
-        ).click()
+        # driver.find_element(
+        # By.XPATH,
+        # f"/html/body/div[2]/main/div[3]/div/div/div[2]/div[1]/div/div/div[{position_buttons[position]}]/button",
+        # ).click()
+        button = choice(driver.find_elements(By.CSS_SELECTOR, ".animate-pulse")[1:])
+        position = button.find_element(By.TAG_NAME, "span").get_attribute("innerHTML")
+        button.click()
 
         # store the player and their stats in the dict to be returned
         result[f"{position}"] = selection[0]
@@ -103,8 +108,8 @@ driver.get("https://www.82-0.com")
 
 # find and click the dismissal button on the welcome message plus cookie button
 sleep(1)
-driver.find_element(By.XPATH, "/html/body/div[6]/div/div[3]/button[2]").click()
-driver.find_element(By.XPATH, "/html/body/div[2]/div/button[2]").click()
+driver.find_element(By.XPATH, "/html/body/div[5]/div/div[3]/button[1]").click()
+# driver.find_element(By.XPATH, "/html/body/div[2]/div/button[2]").click()
 
 # find and click the classic mode button, which will make it easier to get stats
 driver.find_element(
@@ -117,10 +122,10 @@ teams = []
 
 # this dict is needed to prevent a bug occurring when a previously selected player
 # has the same initials as a position i.e. Paul George and point guard
-position_buttons = {"PG": 2, "SG": 3, "SF": 4, "PF": 5, "C": 6}
+# position_buttons = {"PG": 2, "SG": 3, "SF": 4, "PF": 5, "C": 6}
 
 # random number generator for generating Poisson data
-gen = np.random.default_rng()
+# gen = np.random.default_rng()
 
 for i in range(1000):
     print(f"Team {i+1}: ", end="")
@@ -131,4 +136,4 @@ for i in range(1000):
     ).click()
 
 driver.quit()
-pd.DataFrame(teams).to_csv("poisson_teams.csv", index=False)
+pd.DataFrame(teams).to_csv("first_select_teams.csv", index=False)
